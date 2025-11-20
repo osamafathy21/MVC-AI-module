@@ -1,0 +1,122 @@
+﻿using System;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+// Data Transfer Objects (DTOs) for JSON Serialization/Deserialization
+// These classes map to the JSON structure expected by and received from n8n.
+
+/// <summary>Represents the request payload sent to n8n: {"question": "..."}</summary>
+public class WebhookRequest
+{
+ public string question { get; set; }
+}
+
+/// <summary>Represents the inner data part of the response: {"answer": "..."}</summary>
+public class ResponseData
+{
+ public string answer { get; set; }
+}
+
+/// <summary>Represents the full response received from n8n: {"status": "success", "data": {...}}</summary>
+public class WebhookResponse
+{
+ public string status { get; set; }
+ public ResponseData data { get; set; }
+}
+
+/// <summary>
+/// Service class to handle communication with the user's n8n workflow.
+/// This should be registered for Dependency Injection (DI) in Program.cs/Startup.cs
+/// </summary>
+public class GeminiN8nService
+{
+ // CRITICAL: This is the active webhook URL from your n8n setup.
+ // NOTE: Make sure this URL is correct and ACTIVE in your n8n workflow.
+ private readonly string N8N_WEBHOOK_URL = "https://osama2112.app.n8n.cloud/webhook-test/llm-webhook";
+ private readonly HttpClient _httpClient;
+
+ // HttpClient is typically injected via the constructor in modern .NET
+ public GeminiN8nService(HttpClient httpClient)
+ {
+ _httpClient = httpClient;
+ }
+
+ /// <summary>
+ /// Sends a question to the n8n workflow and retrieves the AI's answer.
+ /// Supports optional authentication via environment variables:
+ /// - ``N8N_AUTH_HEADER``: full auth header value (e.g. "Bearer <token>" or "Basic <creds>")
+ /// - ``N8N_API_KEY``: if set, will be used as a Bearer token
+ /// </summary>
+ /// <param name="question">The user's query.</param>
+ /// <returns>The generated answer text or an error message.</returns>
+ public async Task<string> GetAnswerFromAI(string question)
+ {
+ var requestBody = new WebhookRequest { question = question };
+ var jsonPayload = JsonSerializer.Serialize(requestBody);
+
+ var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+ try
+ {
+ // If an auth header or API key is supplied via env vars, attach it.
+ // This helps when your n8n webhook is protected and returns401 without a token.
+ var authHeader = Environment.GetEnvironmentVariable("N8N_AUTH_HEADER");
+ var apiKey = Environment.GetEnvironmentVariable("N8N_API_KEY");
+
+ if (!string.IsNullOrWhiteSpace(authHeader))
+ {
+ // Expect format: "Scheme value" e.g. "Bearer ey..." or "Basic dGVzdDpwYXNz"
+ var idx = authHeader.IndexOf(' ');
+ if (idx >0)
+ {
+ var scheme = authHeader.Substring(0, idx).Trim();
+ var val = authHeader.Substring(idx +1).Trim();
+ _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(scheme, val);
+ }
+ else
+ {
+ // Fallback: treat entire string as token with Bearer scheme
+ _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authHeader);
+ }
+ }
+ else if (!string.IsNullOrWhiteSpace(apiKey))
+ {
+ _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+ }
+
+ //1. Send POST request to the n8n webhook
+ var response = await _httpClient.PostAsync(N8N_WEBHOOK_URL, content);
+ response.EnsureSuccessStatusCode();
+
+ //2. Read and process the JSON response from n8n
+ var jsonResponse = await response.Content.ReadAsStringAsync();
+
+ var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+ var webhookResponse = JsonSerializer.Deserialize<WebhookResponse>(jsonResponse, options);
+
+ //3. Extract the final answer based on the expected JSON structure
+ if (webhookResponse?.status == "success" && webhookResponse.data?.answer != null)
+ {
+ return webhookResponse.data.answer;
+ }
+ else
+ {
+ // This message indicates a successful connection but an issue with n8n's final JSON response format.
+ return "Error: Could not parse AI response or the n8n status was not 'success'.";
+ }
+ }
+ catch (HttpRequestException e)
+ {
+ // This message indicates a network or4xx/5xx error from n8n (or connectivity issue).
+ return $"Communication Error (n8n/Gemini): Could not connect to the webhook. Check the URL and n8n status. Details: {e.Message}";
+ }
+ catch (JsonException)
+ {
+ // This message indicates the response body from n8n was malformed JSON.
+ return "Error: Received invalid JSON format from n8n.";
+ }
+ }
+}

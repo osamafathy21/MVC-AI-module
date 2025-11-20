@@ -1,0 +1,12 @@
+﻿{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+
+  "N8N_BASIC_USERNAME": "MVC-user",
+  "N8N_BASIC_PASSWORD": "123456789"
+}

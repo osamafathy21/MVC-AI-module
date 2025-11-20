@@ -1,0 +1,63 @@
+﻿@using WebApplication2.Models
+@model ChatViewModel
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>واجهة مساعد Gemini (C# MVC)</title>
+    <!-- تحميل Tailwind CSS for simple styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .container {
+            max-width: 600px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    
+    <!-- هذه هي واجهة Razor View، يتم تـمرير بيانات النموذج إليها -->
+    @model ChatViewModel
+    
+    <div id="app" class="container bg-white shadow-2xl rounded-xl p-6 md:p-8 w-full">
+        <h1 class="text-3xl font-bold text-center text-indigo-700 mb-6">واجهة مساعد Gemini (C# Backend)</h1>
+        <p class="text-center text-gray-500 mb-8">يرسل هذا التطبيق طلباتك إلى C# Controller الذي يتواصل مع سير عمل n8n.</p>
+
+        <!-- View: Input Form - Standard HTML Form POSTing to the C# Controller -->
+        <!-- Form targets the Ask action in the AI Controller -->
+        <form method="POST" action="@Url.Action("Ask", "AI")" class="space-y-6">
+            <div class="mb-6">
+                <label for="Question" class="block text-lg font-medium text-gray-700 mb-2">ما هو سؤالك؟</label>
+                <textarea 
+                    id="Question" 
+                    name="Question" 
+                    rows="3" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 shadow-sm resize-none" 
+                    placeholder="اكتب سؤالك هنا ليتم إرساله إلى C# Controller...">@Model.Question</textarea>
+            </div>
+
+            <div class="flex justify-center mb-8">
+                <button 
+                    type="submit" 
+                    class="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-500 focus:ring-opacity-50 transition duration-150"
+                >
+                    إرسال إلى n8n عبر C#
+                </button>
+            </div>
+        </form>
+
+        <!-- View: Response Display -->
+        <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200">
+            <h2 class="text-xl font-semibold text-indigo-700 mb-3">رد Gemini (عبر n8n)</h2>
+            <div id="response-output" class="text-gray-700 whitespace-pre-wrap min-h-[50px] p-2 bg-white rounded-md border border-indigo-300 shadow-inner">
+                <!-- Displays the answer retrieved from the AI/n8n -->
+                @Model.Answer
+            </div>
+        </div>
+    </div>
+</body>
+</html>
